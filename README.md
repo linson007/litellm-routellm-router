@@ -36,20 +36,47 @@ Environment variables:
 
 | Variable | Default | Meaning |
 |---|---:|---|
-| `DEFAULT_MODEL` | `gpt-4o-mini` | Fallback LiteLLM model when no router candidate is eligible. |
+| `DEFAULT_MODEL` | `gpt-4o-mini` | Fail-open fallback LiteLLM model when no router path can select a model. |
 | `REQUEST_TIMEOUT_SECONDS` | `60` | Timeout passed to LiteLLM. |
+| `ROUTER_BACKEND` | `routellm-mf` | Router backend: `routellm-mf` for trained RouteLLM MF, or `heuristic` for local fallback. |
 | `ROUTING_MODE` | `balanced` | Router mode: `quality`, `balanced`, or `cost`. |
-| `MODEL_SUBSET` | empty | Optional comma-separated model names that constrain router candidates. |
+| `WEAK_MODEL` | `gpt-4o-mini` | Cheap model in the RouteLLM two-model pair. |
+| `STRONG_MODEL` | `gpt-4.1` | Strong model in the RouteLLM two-model pair. |
+| `ROUTELLM_ROUTER_NAME` | `mf` | RouteLLM router name; production default is matrix factorization. |
+| `ROUTELLM_COST_THRESHOLD` | `0.18` | MF threshold used for `routing_mode: "cost"`. Calibrate for your traffic. |
+| `ROUTELLM_BALANCED_THRESHOLD` | `0.11593` | MF threshold used for `routing_mode: "balanced"`. |
+| `ROUTELLM_QUALITY_THRESHOLD` | `0.05` | MF threshold used for `routing_mode: "quality"`. |
+| `ROUTELLM_FAIL_OPEN` | `true` | If RouteLLM initialization/routing fails, fall back to heuristic routing instead of failing the request. |
+| `MODEL_SUBSET` | empty | Optional comma-separated model names that constrain heuristic-router candidates. |
 
 Provider credentials are the normal LiteLLM environment variables, for example
 `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or Azure OpenAI variables.
 
 ## Routing behavior
 
-When a request uses `"model": "auto"`, the gateway runs a lightweight
-RouteLLM-inspired router before calling LiteLLM. The current router is heuristic:
-it estimates prompt length, reasoning markers, and tool use; filters candidates
-by context/model subset; then selects according to the requested mode.
+When a request uses `"model": "auto"`, the gateway uses `ROUTER_BACKEND`.
+The production default is `routellm-mf`, which loads RouteLLM's trained matrix
+factorization router and chooses between `WEAK_MODEL` and `STRONG_MODEL`.
+The selected model is then called through LiteLLM.
+
+`routing_mode` maps to three thresholds:
+
+- `cost` uses `ROUTELLM_COST_THRESHOLD`; tune this to send less traffic to the
+  strong model.
+- `balanced` uses `ROUTELLM_BALANCED_THRESHOLD`.
+- `quality` uses `ROUTELLM_QUALITY_THRESHOLD`; tune this to send more traffic to
+  the strong model.
+
+Thresholds should be calibrated on your own prompt distribution with RouteLLM's
+calibration tools before production rollout.
+
+If `ROUTER_BACKEND=heuristic`, the gateway uses the local fallback router. That
+router estimates prompt length, reasoning markers, and tool use; filters
+candidates by context/model subset; then selects according to the requested
+mode. It is useful for offline tests and fail-open behavior, but it is not the
+production path.
+
+For the heuristic backend only:
 
 - `quality` picks the highest-quality eligible model.
 - `balanced` picks the cheapest model within a narrow prompt-adjusted quality
@@ -59,6 +86,20 @@ by context/model subset; then selects according to the requested mode.
 
 Explicit models, for example `"model": "anthropic/claude-3-haiku"`, bypass the
 router and are passed directly to LiteLLM.
+
+### Production smoke test
+
+```bash
+export OPENAI_API_KEY="sk-..."
+export ROUTER_BACKEND="routellm-mf"
+export WEAK_MODEL="gpt-4o-mini"
+export STRONG_MODEL="gpt-4.1"
+uv run uvicorn llm_router_gateway.app:app --reload
+```
+
+The first request can be slow because RouteLLM lazily loads the MF checkpoint.
+The response includes router metadata with `backend: "routellm-mf"`, the selected
+model, and the threshold used.
 
 ## Test
 

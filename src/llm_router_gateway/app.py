@@ -1,9 +1,11 @@
 from fastapi import Depends, FastAPI, HTTPException
 
 from .litellm_client import LiteLLMClient
+from .routellm_adapter import RouteLLMMFRouter
 from .routing import RouteLLMInspiredRouter
 from .schemas import ChatCompletionRequest, ChatCompletionResponse
 from .settings import Settings, get_settings
+from .types import RouterBackend
 
 app = FastAPI(title="LiteLLM + RouteLLM Router Gateway")
 
@@ -22,8 +24,28 @@ def choose_baseline_model(request: ChatCompletionRequest, settings: Settings) ->
             "reason": "Explicit model bypassed the router.",
         }
 
-    decision = RouteLLMInspiredRouter(settings).route(request)
+    decision = route_auto_request(request, settings)
     return decision.selected_model, decision.metadata()
+
+
+def route_auto_request(request: ChatCompletionRequest, settings: Settings):
+    if settings.router_backend == RouterBackend.ROUTELLM_MF:
+        try:
+            return RouteLLMMFRouter(settings).route(request)
+        except Exception as exc:
+            if not settings.routellm_fail_open:
+                raise
+            decision = RouteLLMInspiredRouter(settings).route(request)
+            return decision.__class__(
+                selected_model=decision.selected_model,
+                mode=decision.mode,
+                features=decision.features,
+                eligible_models=decision.eligible_models,
+                quality_band=decision.quality_band,
+                reason=f"RouteLLM MF backend failed open to heuristic router: {exc}",
+                backend="heuristic-fallback",
+            )
+    return RouteLLMInspiredRouter(settings).route(request)
 
 
 @app.get("/health")

@@ -9,6 +9,7 @@ dependencies = [
     "uvicorn[standard]>=0.30.0",
     "litellm>=1.60.0",
     "pydantic-settings>=2.7.0",
+    "routellm[serve]>=0.2.0",
 ]
 
 [project.optional-dependencies]

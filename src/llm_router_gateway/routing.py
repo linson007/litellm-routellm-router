@@ -45,10 +45,13 @@ class RoutingDecision:
     eligible_models: list[str]
     quality_band: float
     reason: str
+    backend: str = "heuristic"
+    threshold: float | None = None
 
     def metadata(self) -> dict[str, Any]:
-        return {
+        metadata: dict[str, Any] = {
             "mode": f"routellm-inspired-{self.mode.value}",
+            "backend": self.backend,
             "selected_model": self.selected_model,
             "eligible_models": self.eligible_models,
             "quality_band": self.quality_band,
@@ -60,6 +63,9 @@ class RoutingDecision:
             },
             "reason": self.reason,
         }
+        if self.threshold is not None:
+            metadata["threshold"] = self.threshold
+        return metadata
 
 
 DEFAULT_CANDIDATES = [

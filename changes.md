@@ -9,6 +9,48 @@ work can see why this repo differs from the upstream examples.
 - LiteLLM: https://github.com/BerriAI/litellm
 - RouteLLM: https://github.com/lm-sys/RouteLLM
 
+## 2026-06-05 — Production RouteLLM MF backend
+
+### Source basis
+
+This project now depends on the public `routellm` package and integrates its
+trained matrix-factorization router through a thin adapter. RouteLLM still owns
+the trained router implementation and checkpoint loading; this repository owns
+the FastAPI/LiteLLM gateway integration around it.
+
+### Intentional differences from RouteLLM public repo
+
+- Use RouteLLM only for model selection, then execute the selected model through
+  the existing LiteLLM adapter.
+- Keep the production routing pair configurable with `WEAK_MODEL` and
+  `STRONG_MODEL` instead of hardcoding the README example pair.
+- Add `ROUTER_BACKEND=routellm-mf` as the default production path and keep
+  `ROUTER_BACKEND=heuristic` as an offline/fail-open fallback.
+- Map gateway modes to RouteLLM MF thresholds:
+  - `ROUTELLM_COST_THRESHOLD`
+  - `ROUTELLM_BALANCED_THRESHOLD`
+  - `ROUTELLM_QUALITY_THRESHOLD`
+- Add `ROUTELLM_FAIL_OPEN` so production can choose between availability-first
+  fallback behavior and strict failure when the MF router cannot initialize or
+  route.
+- Preserve direct model passthrough for non-`auto` requests.
+
+### Files introduced or changed
+
+- `pyproject.toml` / `uv.lock` — add `routellm[serve]` dependency.
+- `src/llm_router_gateway/routellm_adapter.py` — lazy RouteLLM Controller
+  adapter for the trained MF router.
+- `src/llm_router_gateway/settings.py` — production router backend, model pair,
+  thresholds, and fail-open config.
+- `src/llm_router_gateway/types.py` — `RouterBackend` enum.
+- `src/llm_router_gateway/app.py` — chooses RouteLLM MF by default for
+  `model: "auto"`, with heuristic fail-open support.
+- `src/llm_router_gateway/routing.py` — adds backend/threshold metadata to
+  routing decisions for observability.
+- `tests/test_routellm_adapter.py` — tests MF adapter threshold mapping,
+  prompt extraction, and fail-open/fail-closed behavior with a mocked
+  controller.
+
 ## 2026-06-05 — RouteLLM-inspired routing layer
 
 ### Source basis

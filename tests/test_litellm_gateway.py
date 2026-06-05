@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 from llm_router_gateway.app import app, get_litellm_client, get_settings
 from llm_router_gateway.settings import Settings
+from llm_router_gateway.types import RouterBackend
 
 
 class StubLiteLLMClient:
@@ -31,7 +32,10 @@ class StubLiteLLMClient:
 def stub_client():
     client = StubLiteLLMClient()
     app.dependency_overrides[get_litellm_client] = lambda: client
-    app.dependency_overrides[get_settings] = lambda: Settings(default_model="test/cheap-model")
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        default_model="test/cheap-model",
+        router_backend=RouterBackend.HEURISTIC,
+    )
     yield client
     app.dependency_overrides.clear()
 
