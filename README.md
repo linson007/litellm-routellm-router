@@ -36,11 +36,29 @@ Environment variables:
 
 | Variable | Default | Meaning |
 |---|---:|---|
-| `DEFAULT_MODEL` | `gpt-4o-mini` | LiteLLM model used by the baseline gateway. |
+| `DEFAULT_MODEL` | `gpt-4o-mini` | Fallback LiteLLM model when no router candidate is eligible. |
 | `REQUEST_TIMEOUT_SECONDS` | `60` | Timeout passed to LiteLLM. |
+| `ROUTING_MODE` | `balanced` | Router mode: `quality`, `balanced`, or `cost`. |
+| `MODEL_SUBSET` | empty | Optional comma-separated model names that constrain router candidates. |
 
 Provider credentials are the normal LiteLLM environment variables, for example
 `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or Azure OpenAI variables.
+
+## Routing behavior
+
+When a request uses `"model": "auto"`, the gateway runs a lightweight
+RouteLLM-inspired router before calling LiteLLM. The current router is heuristic:
+it estimates prompt length, reasoning markers, and tool use; filters candidates
+by context/model subset; then selects according to the requested mode.
+
+- `quality` picks the highest-quality eligible model.
+- `balanced` picks the cheapest model within a narrow prompt-adjusted quality
+  band.
+- `cost` uses a wider quality band and therefore favors cheaper models more
+  aggressively.
+
+Explicit models, for example `"model": "anthropic/claude-3-haiku"`, bypass the
+router and are passed directly to LiteLLM.
 
 ## Test
 

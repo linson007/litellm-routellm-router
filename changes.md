@@ -9,6 +9,42 @@ work can see why this repo differs from the upstream examples.
 - LiteLLM: https://github.com/BerriAI/litellm
 - RouteLLM: https://github.com/lm-sys/RouteLLM
 
+## 2026-06-05 — RouteLLM-inspired routing layer
+
+### Source basis
+
+This repository is still not a fork of RouteLLM. It implements a local routing
+interface inspired by RouteLLM's public shape so the application can be tested
+without requiring trained router weights or external benchmark data.
+
+### Intentional differences from RouteLLM public repo
+
+- Do not vendor or copy RouteLLM source code.
+- Use a deterministic heuristic router instead of RouteLLM's trained matrix
+  factorization/classifier routers.
+- Keep all provider execution inside the existing LiteLLM adapter rather than
+  replacing the LiteLLM gateway path.
+- Add Azure Model Router-like modes: `quality`, `balanced`, and `cost`.
+- Add `model_subset` support at request/config level to constrain eligible
+  candidates.
+- Return router metadata in the response body for local observability.
+- Preserve direct model passthrough: any model other than `auto` bypasses the
+  router and is sent directly to LiteLLM.
+
+### Files introduced or changed
+
+- `src/llm_router_gateway/routing.py` — prompt feature extraction, candidate
+  model catalog, and cost/quality selection logic.
+- `src/llm_router_gateway/types.py` — shared router mode enum.
+- `src/llm_router_gateway/app.py` — calls the router for `model: "auto"` before
+  invoking LiteLLM.
+- `src/llm_router_gateway/schemas.py` — adds `routing_mode` and `model_subset`
+  request fields.
+- `src/llm_router_gateway/settings.py` — adds `ROUTING_MODE` and `MODEL_SUBSET`
+  configuration.
+- `tests/test_routing.py` — unit tests for cost, quality, reasoning, subset,
+  and tool-feature behavior.
+
 ## 2026-06-05 — LiteLLM baseline gateway
 
 ### Source basis

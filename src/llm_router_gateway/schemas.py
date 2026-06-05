@@ -2,6 +2,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from .types import RoutingMode
+
 
 class ChatMessage(BaseModel):
     role: Literal["system", "user", "assistant", "tool"] | str
@@ -20,6 +22,14 @@ class ChatCompletionRequest(BaseModel):
     tools: list[dict[str, Any]] | None = None
     tool_choice: str | dict[str, Any] | None = None
     metadata: dict[str, Any] | None = None
+    routing_mode: RoutingMode | None = Field(
+        default=None,
+        description="Optional router mode for model='auto': quality, balanced, or cost.",
+    )
+    model_subset: list[str] | None = Field(
+        default=None,
+        description="Optional list of candidate model names to constrain routing.",
+    )
 
 
 class ChatCompletionResponse(BaseModel):

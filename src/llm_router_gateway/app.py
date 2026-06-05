@@ -1,6 +1,7 @@
 from fastapi import Depends, FastAPI, HTTPException
 
 from .litellm_client import LiteLLMClient
+from .routing import RouteLLMInspiredRouter
 from .schemas import ChatCompletionRequest, ChatCompletionResponse
 from .settings import Settings, get_settings
 
@@ -11,10 +12,18 @@ def get_litellm_client(settings: Settings = Depends(get_settings)) -> LiteLLMCli
     return LiteLLMClient(settings)
 
 
-def choose_baseline_model(request: ChatCompletionRequest, settings: Settings) -> str:
-    """Resolve 'auto' to the configured LiteLLM model for the baseline."""
+def choose_baseline_model(request: ChatCompletionRequest, settings: Settings) -> tuple[str, dict[str, object]]:
+    """Choose a model and return router metadata."""
 
-    return settings.default_model if request.model == "auto" else request.model
+    if request.model != "auto":
+        return request.model, {
+            "mode": "direct",
+            "selected_model": request.model,
+            "reason": "Explicit model bypassed the router.",
+        }
+
+    decision = RouteLLMInspiredRouter(settings).route(request)
+    return decision.selected_model, decision.metadata()
 
 
 @app.get("/health")
@@ -31,11 +40,8 @@ async def chat_completions(
     if request.stream:
         raise HTTPException(status_code=400, detail="stream=true is not implemented yet")
 
-    selected_model = choose_baseline_model(request, settings)
+    selected_model, router_metadata = choose_baseline_model(request, settings)
     response = await client.complete(request, selected_model)
     response.setdefault("model", selected_model)
-    response["router"] = {
-        "mode": "litellm-baseline",
-        "selected_model": selected_model,
-    }
+    response["router"] = router_metadata
     return ChatCompletionResponse.model_validate(response)

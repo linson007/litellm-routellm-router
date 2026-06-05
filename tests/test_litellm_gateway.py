@@ -41,7 +41,7 @@ def test_health():
         assert client.get("/health").json() == {"status": "ok"}
 
 
-def test_auto_model_uses_default_litellm_model(stub_client):
+def test_auto_model_uses_router_to_select_litellm_model(stub_client):
     with TestClient(app) as client:
         response = client.post(
             "/v1/chat/completions",
@@ -50,12 +50,11 @@ def test_auto_model_uses_default_litellm_model(stub_client):
 
     assert response.status_code == 200
     body = response.json()
-    assert body["model"] == "test/cheap-model"
-    assert body["router"] == {
-        "mode": "litellm-baseline",
-        "selected_model": "test/cheap-model",
-    }
-    assert stub_client.calls[0][1] == "test/cheap-model"
+    assert body["model"] == "gpt-4o-mini"
+    assert body["router"]["mode"] == "routellm-inspired-balanced"
+    assert body["router"]["selected_model"] == "gpt-4o-mini"
+    assert body["router"]["features"]["estimated_tokens"] == 1
+    assert stub_client.calls[0][1] == "gpt-4o-mini"
 
 
 def test_explicit_model_passthrough(stub_client):
