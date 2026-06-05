@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from llm_router_gateway.app import app, get_litellm_client, get_settings
 from llm_router_gateway.settings import Settings
-from llm_router_gateway.types import RouterBackend
+from llm_router_gateway.types import RouterBackend, RoutingMode
 
 
 class StubLiteLLMClient:
@@ -43,6 +43,48 @@ def stub_client():
 def test_health():
     with TestClient(app) as client:
         assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_router_health_reports_configuration(stub_client):
+    with TestClient(app) as client:
+        response = client.get("/health/router")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["router_backend"] == RouterBackend.HEURISTIC
+    assert body["routing_mode"] == RoutingMode.BALANCED
+    assert body["thresholds"]["balanced"] == 0.11593
+
+
+def test_router_preview_returns_decision_without_calling_litellm(stub_client):
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/router/preview",
+            json={"model": "auto", "messages": [{"role": "user", "content": "Hi"}]},
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["backend"] == "heuristic"
+    assert body["selected_model"] == "gpt-4o-mini"
+    assert stub_client.calls == []
+
+
+def test_router_preview_direct_model_bypasses_router(stub_client):
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/router/preview",
+            json={"model": "gpt-4o-mini", "messages": [{"role": "user", "content": "Hi"}]},
+        )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "mode": "direct",
+        "selected_model": "gpt-4o-mini",
+        "reason": "Explicit model bypassed the router.",
+    }
+    assert stub_client.calls == []
 
 
 def test_auto_model_uses_router_to_select_litellm_model(stub_client):

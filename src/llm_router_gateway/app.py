@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi import Depends, FastAPI, HTTPException
 
 from .litellm_client import LiteLLMClient
@@ -51,6 +53,39 @@ def route_auto_request(request: ChatCompletionRequest, settings: Settings):
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/health/router")
+def router_health(settings: Settings = Depends(get_settings)) -> dict[str, Any]:
+    """Report router configuration without loading heavyweight RouteLLM checkpoints."""
+
+    return {
+        "status": "ok",
+        "router_backend": settings.router_backend,
+        "routing_mode": settings.routing_mode,
+        "weak_model": settings.weak_model,
+        "strong_model": settings.strong_model,
+        "routellm_router_name": settings.routellm_router_name,
+        "routellm_fail_open": settings.routellm_fail_open,
+        "thresholds": {
+            "cost": settings.routellm_cost_threshold,
+            "balanced": settings.routellm_balanced_threshold,
+            "quality": settings.routellm_quality_threshold,
+        },
+    }
+
+
+@app.post("/v1/router/preview")
+def router_preview(
+    request: ChatCompletionRequest,
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Preview the routing decision without making a LiteLLM provider call."""
+
+    if request.model != "auto":
+        _, metadata = choose_baseline_model(request, settings)
+        return metadata
+    return route_auto_request(request, settings).metadata()
 
 
 @app.post("/v1/chat/completions", response_model=ChatCompletionResponse)

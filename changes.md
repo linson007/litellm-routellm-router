@@ -9,6 +9,29 @@ work can see why this repo differs from the upstream examples.
 - LiteLLM: https://github.com/BerriAI/litellm
 - RouteLLM: https://github.com/lm-sys/RouteLLM
 
+## 2026-06-05 — Router observability endpoints
+
+### Source basis
+
+These endpoints are local gateway additions rather than features copied from
+LiteLLM or RouteLLM.
+
+### Intentional differences from public repos
+
+- Add `GET /health/router` to expose router configuration and thresholds without
+  loading heavyweight RouteLLM checkpoints.
+- Add `POST /v1/router/preview` to return the exact router metadata that would
+  be attached to a chat completion response, without making a provider call.
+- Keep direct-model preview behavior consistent with the chat endpoint: explicit
+  model names bypass routing.
+
+### Files introduced or changed
+
+- `src/llm_router_gateway/app.py` — router health and preview endpoints.
+- `tests/test_litellm_gateway.py` — endpoint tests that verify no LiteLLM call is
+  made by preview.
+- `README.md` — production smoke-test examples for preview and router health.
+
 ## 2026-06-05 — Production RouteLLM MF backend
 
 ### Source basis

@@ -101,6 +101,25 @@ The first request can be slow because RouteLLM lazily loads the MF checkpoint.
 The response includes router metadata with `backend: "routellm-mf"`, the selected
 model, and the threshold used.
 
+To inspect routing without spending tokens on a provider call, use the preview
+endpoint:
+
+```bash
+curl -s http://127.0.0.1:8000/v1/router/preview \
+  -H 'content-type: application/json' \
+  -d '{
+    "model": "auto",
+    "routing_mode": "balanced",
+    "messages": [{"role": "user", "content": "Explain model routing briefly"}]
+  }'
+```
+
+To verify router configuration without loading RouteLLM checkpoints:
+
+```bash
+curl -s http://127.0.0.1:8000/health/router
+```
+
 ## Test
 
 ```bash
